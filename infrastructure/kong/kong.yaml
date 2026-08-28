@@ -1,0 +1,69 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: job-submission-service
+    url: http://job-submission-service:3001
+    routes:
+      - name: submit-job
+        paths:
+          - /api/jobs
+        methods:
+          - POST
+          - GET
+          - OPTIONS
+        strip_path: false
+      - name: job-status
+        paths:
+          - /api/jobs/status
+        methods:
+          - GET
+        strip_path: false
+      - name: health
+        paths:
+          - /health
+        methods:
+          - GET
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 100
+          hour: 5000
+          policy: local
+      - name: correlation-id
+        config:
+          header_name: X-Correlation-ID
+          generator: uuid
+          echo_downstream: true
+      - name: request-size-limiting
+        config:
+          allowed_payload_size: 100
+      - name: response-ratelimiting
+        config:
+          limits:
+            sms:
+              minute: 10
+      - name: prometheus
+        config:
+          status_code_metrics: true
+          latency_metrics: true
+          bandwidth_metrics: true
+
+  - name: worker-metrics-service
+    url: http://job-worker:8001
+    routes:
+      - name: worker-metrics
+        paths:
+          - /metrics
+        methods:
+          - GET
+        strip_path: false
+
+plugins:
+  - name: prometheus
+    config:
+      status_code_metrics: true
+      latency_metrics: true
+      bandwidth_metrics: true
+      upstream_health_metrics: true

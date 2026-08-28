@@ -1,0 +1,25 @@
+{
+  "name": "outbox-publisher",
+  "version": "1.0.0",
+  "description": "Transactional Outbox Publisher - polls DB and publishes to RabbitMQ with Publisher Confirms",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.3",
+    "dotenv": "^16.3.1",
+    "pg": "^8.11.3",
+    "prom-client": "^15.1.0",
+    "uuid": "^9.0.0",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "jest": "^30.4.2",
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

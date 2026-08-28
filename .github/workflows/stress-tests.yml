@@ -1,0 +1,211 @@
+name: Stress Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'  # Every Monday at 6 AM
+
+env:
+  NODE_VERSION: '20'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  job-submission-service-stress:
+    name: Stress - job-submission-service
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: pipeline
+          POSTGRES_PASSWORD: pipeline_secret
+          POSTGRES_DB: pipeline_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U pipeline -d pipeline_db
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: services/job-submission-service/package-lock.json
+      - run: npm ci
+        working-directory: services/job-submission-service
+      - run: npx jest tests/stress/ --forceExit --verbose
+        working-directory: services/job-submission-service
+        env:
+          DATABASE_URL: postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db
+
+  outbox-publisher-stress:
+    name: Stress - outbox-publisher
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: pipeline
+          POSTGRES_PASSWORD: pipeline_secret
+          POSTGRES_DB: pipeline_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U pipeline -d pipeline_db
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: services/outbox-publisher/package-lock.json
+      - run: npm ci
+        working-directory: services/outbox-publisher
+      - run: npx jest tests/stress/ --forceExit --verbose
+        working-directory: services/outbox-publisher
+        env:
+          DATABASE_URL: postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db
+
+  job-worker-stress:
+    name: Stress - job-worker
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: pipeline
+          POSTGRES_PASSWORD: pipeline_secret
+          POSTGRES_DB: pipeline_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U pipeline -d pipeline_db
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: services/job-worker/requirements.txt
+      - run: pip install -r requirements.txt -r requirements-test.txt
+        working-directory: services/job-worker
+      - run: python -m pytest tests/stress/ -v --tb=short
+        working-directory: services/job-worker
+        env:
+          DATABASE_URL: postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db
+          LOG_LEVEL: ERROR
+
+  integration-stress:
+    name: Stress - Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: pipeline
+          POSTGRES_PASSWORD: pipeline_secret
+          POSTGRES_DB: pipeline_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U pipeline -d pipeline_db
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      rabbitmq:
+        image: rabbitmq:3.12-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: rabbit
+          RABBITMQ_DEFAULT_PASS: rabbit_secret
+          RABBITMQ_DEFAULT_VHOST: pipeline
+        ports:
+          - 5672:5672
+          - 15672:15672
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install psycopg2-binary pika urllib3
+      - run: python tests/integration/test_postgres_stress.py
+        env:
+          DATABASE_URL: postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db
+      - run: python tests/integration/test_rabbitmq_stress.py
+        env:
+          RABBITMQ_URL: amqp://rabbit:rabbit_secret@localhost:5672/pipeline
+          RABBITMQ_MGMT: http://localhost:15672
+
+  visualization-stress:
+    name: Stress - Visualization
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install networkx plotly numpy pytest
+      - run: python -m pytest tests/perf/test_visualization_stress.py -v --tb=short
+
+  frontend-build-stress:
+    name: Stress - Frontend Builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: |
+          cd frontend/web-client && npm ci && npm run build
+          cd ../replay-interface && npm ci && npm run build
+      - run: |
+          test -f frontend/web-client/dist/index.html
+          test -f frontend/replay-interface/dist/index.html
+
+  benchmark:
+    name: Performance Benchmark
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: pipeline
+          POSTGRES_PASSWORD: pipeline_secret
+          POSTGRES_DB: pipeline_db
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install psycopg2-binary
+      - run: |
+          cd services/job-submission-service
+          npm ci
+          DATABASE_URL=postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db \
+          npx jest tests/stress/api_stress.test.js --forceExit --verbose &
+          sleep 3
+      - run: python tests/perf/benchmark_pipeline.py
+        env:
+          API_BASE: http://localhost:3001
+          DATABASE_URL: postgresql://pipeline:pipeline_secret@localhost:5432/pipeline_db
+          BENCHMARK_OUTPUT: benchmark_results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmark_results.json

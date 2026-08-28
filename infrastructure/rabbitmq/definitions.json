@@ -1,0 +1,111 @@
+{
+  "rabbit_version": "3.12.0",
+  "rabbitmq_version": "3.12.0",
+  "users": [
+    {
+      "name": "rabbit",
+      "password": "rabbit_secret",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": "administrator"
+    }
+  ],
+  "vhosts": [
+    { "name": "pipeline" }
+  ],
+  "permissions": [
+    {
+      "user": "rabbit",
+      "vhost": "pipeline",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "jobs.exchange",
+      "vhost": "pipeline",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "jobs.retry.exchange",
+      "vhost": "pipeline",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "jobs.dlx.exchange",
+      "vhost": "pipeline",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "jobs.main.queue",
+      "vhost": "pipeline",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "jobs.dlx.exchange",
+        "x-dead-letter-routing-key": "jobs.failed",
+        "x-delivery-limit": 3
+      }
+    },
+    {
+      "name": "jobs.retry.queue",
+      "vhost": "pipeline",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "jobs.exchange",
+        "x-dead-letter-routing-key": "job.created",
+        "x-message-ttl": 30000
+      }
+    },
+    {
+      "name": "jobs.dlq",
+      "vhost": "pipeline",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "jobs.exchange",
+      "vhost": "pipeline",
+      "destination": "jobs.main.queue",
+      "destination_type": "queue",
+      "routing_key": "job.created",
+      "arguments": {}
+    },
+    {
+      "source": "jobs.retry.exchange",
+      "vhost": "pipeline",
+      "destination": "jobs.retry.queue",
+      "destination_type": "queue",
+      "routing_key": "job.retry",
+      "arguments": {}
+    },
+    {
+      "source": "jobs.dlx.exchange",
+      "vhost": "pipeline",
+      "destination": "jobs.dlq",
+      "destination_type": "queue",
+      "routing_key": "jobs.failed",
+      "arguments": {}
+    }
+  ]
+}

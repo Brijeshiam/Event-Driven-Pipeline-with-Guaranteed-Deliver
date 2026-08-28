@@ -1,0 +1,248 @@
+version: "3.9"
+
+networks:
+  pipeline-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:
+
+services:
+  # ─────────────────────────────────────────────
+  # INFRASTRUCTURE CORE
+  # ─────────────────────────────────────────────
+
+  postgres:
+    build:
+      context: .
+      dockerfile: infrastructure/postgres/Dockerfile
+    container_name: pipeline-postgres
+    environment:
+      POSTGRES_USER: pipeline
+      POSTGRES_PASSWORD: pipeline_secret
+      POSTGRES_DB: pipeline_db
+    ports:
+      - "5432:5432"
+    networks:
+      - pipeline-net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipeline -d pipeline_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: pipeline-redis
+    command: redis-server --requirepass redis_secret
+    ports:
+      - "6379:6379"
+    networks:
+      - pipeline-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redis_secret", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    build:
+      context: .
+      dockerfile: infrastructure/rabbitmq/Dockerfile
+    container_name: pipeline-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: rabbit
+      RABBITMQ_DEFAULT_PASS: rabbit_secret
+      RABBITMQ_DEFAULT_VHOST: pipeline
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - pipeline-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: pipeline-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio_admin
+      MINIO_ROOT_PASSWORD: minio_secret123
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    networks:
+      - pipeline-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: pipeline-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - pipeline-net
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 minio_admin minio_secret123;
+      mc mb --ignore-existing local/job-payloads;
+      echo 'MinIO bucket created';
+      "
+
+  # ─────────────────────────────────────────────
+  # APPLICATION LAYER
+  # ─────────────────────────────────────────────
+
+  job-submission-service:
+    build:
+      context: ./services/job-submission-service
+      dockerfile: Dockerfile
+    container_name: pipeline-job-submission
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://pipeline:pipeline_secret@postgres:5432/pipeline_db
+      RABBITMQ_URL: amqp://rabbit:rabbit_secret@rabbitmq:5672/pipeline
+      REDIS_URL: redis://:redis_secret@redis:6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: "9000"
+      MINIO_ACCESS_KEY: minio_admin
+      MINIO_SECRET_KEY: minio_secret123
+      MINIO_BUCKET: job-payloads
+      LOG_LEVEL: debug
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pipeline-net
+    restart: unless-stopped
+
+  outbox-publisher:
+    build:
+      context: ./services/outbox-publisher
+      dockerfile: Dockerfile
+    container_name: pipeline-outbox-publisher
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://pipeline:pipeline_secret@postgres:5432/pipeline_db
+      RABBITMQ_URL: amqp://rabbit:rabbit_secret@rabbitmq:5672/pipeline
+      POLL_INTERVAL_MS: "1000"
+      BATCH_SIZE: "50"
+      LOG_LEVEL: debug
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pipeline-net
+    restart: unless-stopped
+
+  job-worker:
+    build:
+      context: ./services/job-worker
+      dockerfile: Dockerfile
+    container_name: pipeline-job-worker
+    environment:
+      DATABASE_URL: postgresql://pipeline:pipeline_secret@postgres:5432/pipeline_db
+      RABBITMQ_URL: amqp://rabbit:rabbit_secret@rabbitmq:5672/pipeline
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minio_admin
+      MINIO_SECRET_KEY: minio_secret123
+      MINIO_BUCKET: job-payloads
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-sk-placeholder}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-placeholder}
+      WORKER_PREFETCH: "1"
+      MAX_RETRIES: "3"
+      HEARTBEAT_INTERVAL_S: "15"
+      JOB_TIMEOUT_S: "300"
+      CIRCUIT_BREAKER_THRESHOLD: "5"
+      LOG_LEVEL: INFO
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pipeline-net
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────
+  # OBSERVABILITY (Lightweight)
+  # ─────────────────────────────────────────────
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.55
+    container_name: pipeline-jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+    networks:
+      - pipeline-net
+    restart: unless-stopped
+
+  prometheus:
+    build:
+      context: .
+      dockerfile: infrastructure/prometheus/Dockerfile
+    container_name: pipeline-prometheus
+    volumes:
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    ports:
+      - "9090:9090"
+    networks:
+      - pipeline-net
+    restart: unless-stopped
+
+  grafana:
+    build:
+      context: .
+      dockerfile: infrastructure/grafana/Dockerfile
+    container_name: pipeline-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: grafana_secret
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3003:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - pipeline-net
+    restart: unless-stopped

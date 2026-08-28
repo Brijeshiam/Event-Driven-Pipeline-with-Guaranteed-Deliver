@@ -1,0 +1,79 @@
+{
+  "submit_throughput_10": {
+    "count": 10,
+    "elapsed_seconds": 0.587,
+    "throughput_jobs_per_second": 17.0,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_50": {
+    "count": 50,
+    "elapsed_seconds": 0.248,
+    "throughput_jobs_per_second": 201.4,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_100": {
+    "count": 100,
+    "elapsed_seconds": 0.469,
+    "throughput_jobs_per_second": 213.2,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_500": {
+    "count": 500,
+    "elapsed_seconds": 2.417,
+    "throughput_jobs_per_second": 206.9,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "latency_percentiles_ms": {
+    "min_ms": 4.7,
+    "p50_ms": 16.8,
+    "p75_ms": 29.0,
+    "p90_ms": 32.3,
+    "p95_ms": 33.2,
+    "p99_ms": 36.3,
+    "max_ms": 36.3,
+    "mean_ms": 20.0
+  },
+  "payload_small_1kb": {
+    "payload_size_bytes": 1024,
+    "count": 20,
+    "elapsed_seconds": 0.314,
+    "throughput_jobs_per_second": 63.8
+  },
+  "payload_medium_10kb": {
+    "payload_size_bytes": 10240,
+    "count": 20,
+    "elapsed_seconds": 0.39,
+    "throughput_jobs_per_second": 51.2
+  },
+  "payload_large_50kb": {
+    "payload_size_bytes": 51200,
+    "count": 20,
+    "elapsed_seconds": 0.349,
+    "throughput_jobs_per_second": 57.3
+  },
+  "concurrent_10": {
+    "concurrent_requests": 10,
+    "elapsed_seconds": 0.035,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 287.9
+  },
+  "concurrent_50": {
+    "concurrent_requests": 50,
+    "elapsed_seconds": 0.124,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 404.6
+  },
+  "concurrent_100": {
+    "concurrent_requests": 100,
+    "elapsed_seconds": 0.481,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 208.1
+  }
+}

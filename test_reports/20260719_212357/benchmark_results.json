@@ -1,0 +1,89 @@
+{
+  "submit_throughput_10": {
+    "count": 10,
+    "elapsed_seconds": 0.359,
+    "throughput_jobs_per_second": 27.8,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_50": {
+    "count": 50,
+    "elapsed_seconds": 0.17,
+    "throughput_jobs_per_second": 294.1,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_100": {
+    "count": 100,
+    "elapsed_seconds": 0.421,
+    "throughput_jobs_per_second": 237.8,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "submit_throughput_500": {
+    "count": 500,
+    "elapsed_seconds": 2.499,
+    "throughput_jobs_per_second": 200.1,
+    "success_count": 0,
+    "success_rate_pct": 0.0
+  },
+  "db_write_throughput_100": {
+    "count": 100,
+    "elapsed_seconds": 0.203,
+    "throughput_rows_per_second": 492.6
+  },
+  "db_write_throughput_500": {
+    "count": 500,
+    "elapsed_seconds": 0.622,
+    "throughput_rows_per_second": 804.2
+  },
+  "latency_percentiles_ms": {
+    "min_ms": 4.8,
+    "p50_ms": 16.7,
+    "p75_ms": 29.1,
+    "p90_ms": 32.9,
+    "p95_ms": 34.3,
+    "p99_ms": 36.3,
+    "max_ms": 36.3,
+    "mean_ms": 18.6
+  },
+  "payload_small_1kb": {
+    "payload_size_bytes": 1024,
+    "count": 20,
+    "elapsed_seconds": 0.429,
+    "throughput_jobs_per_second": 46.7
+  },
+  "payload_medium_10kb": {
+    "payload_size_bytes": 10240,
+    "count": 20,
+    "elapsed_seconds": 0.269,
+    "throughput_jobs_per_second": 74.4
+  },
+  "payload_large_50kb": {
+    "payload_size_bytes": 51200,
+    "count": 20,
+    "elapsed_seconds": 0.511,
+    "throughput_jobs_per_second": 39.1
+  },
+  "concurrent_10": {
+    "concurrent_requests": 10,
+    "elapsed_seconds": 0.051,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 194.5
+  },
+  "concurrent_50": {
+    "concurrent_requests": 50,
+    "elapsed_seconds": 0.135,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 370.2
+  },
+  "concurrent_100": {
+    "concurrent_requests": 100,
+    "elapsed_seconds": 0.272,
+    "success_count": 0,
+    "success_rate_pct": 0.0,
+    "throughput_jobs_per_second": 368.0
+  }
+}
